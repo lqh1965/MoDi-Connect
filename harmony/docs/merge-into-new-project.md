@@ -20,7 +20,7 @@
 | --- | --- |
 | 模板 | `Empty Ability`（空模板，不是 Empty Page） |
 | 工程名 | `modi-harmony` |
-| 包名 / Bundle name | `com.modi.connect.harmony`（必须一致，否则 `SessionController` 里的后台任务会失败） |
+| 包名 / Bundle name | `com.modi.connect.client`（必须一致，否则 `SessionController` 里的后台任务会失败） |
 | 保存位置 | 任意空目录，例如 `D:\工作1\modi-harmony-new` |
 | 兼容 SDK / Compile SDK | 用 IDE 默认值，不要手动降 |
 | 模块名 | `entry` |

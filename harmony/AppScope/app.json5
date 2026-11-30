@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.modi.connect.harmony",
+    "bundleName": "com.modi.connect.client",
     "vendor": "modi-connect",
     "versionCode": 1000000,
     "versionName": "1.0.0",

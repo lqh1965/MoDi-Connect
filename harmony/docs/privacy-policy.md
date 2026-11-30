@@ -2,7 +2,7 @@
 
 更新日期：2026-11-30　生效日期：2026-11-30
 
-适用应用：墨堤互联（包名 `com.modi.connect.harmony`）
+适用应用：墨堤互联（包名 `com.modi.connect.client`）
 
 联系邮箱：13066641941@139.com
 

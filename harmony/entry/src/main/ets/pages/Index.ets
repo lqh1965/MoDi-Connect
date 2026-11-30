@@ -883,9 +883,26 @@ struct Index {
     if (this.controller === null) {
       return;
     }
-    this.controller.listBluetoothDevices();
     this.closeSheets();
     this.showBluetooth = true;
+    this.refreshBtDevices();
+  }
+
+  // 列表接口需要蓝牙权限，先申请再读已配对设备，否则 getPairedDevices 会报 401。
+  private refreshBtDevices(): void {
+    if (this.controller === null) {
+      return;
+    }
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    AppPermissions.ensureBluetooth(context).then((ok: boolean) => {
+      if (!ok) {
+        this.getUIContext().getPromptAction().showToast({ message: '没有蓝牙权限，看不到已配对的电脑' });
+        return;
+      }
+      if (this.controller !== null) {
+        this.controller.listBluetoothDevices();
+      }
+    });
   }
 
   private connectBt(device: BtDevice): void {
@@ -1202,7 +1219,7 @@ struct Index {
           .backgroundColor(Palette.INK)
           .margin({ top: 16 })
           .onClick(() => {
-            this.openBluetooth();
+            this.refreshBtDevices();
           })
       }
       .width('100%')

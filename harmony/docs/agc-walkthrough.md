@@ -26,6 +26,9 @@
 
 ---
 
+> **包名坑（实测踩过）**：AGC 禁止把 `harmony`、`harmonyos`、`ohos`、`system` 等保留字作为**独立段**，`com.modi.connect.harmony` 会被直接拒。本项目已改用 `com.modi.connect.client`。
+> 包名建议一次定死：`<反向域名>.<产品>.<角色>`，别把平台名写进最后一段。
+
 ## 1. 创建应用
 
 1. 打开 <https://developer.huawei.com/consumer/cn/service/josp/agc/index.html>
@@ -33,7 +36,7 @@
 3. 填写（照抄 submission-kit.md 第 1 节）：
 
    - 应用名称：`墨堤互联`
-   - 应用包名：`com.modi.connect.harmony`
+   - 应用包名：`com.modi.connect.client`
    - 应用分类：工具 → 实用工具
    - 默认语言：简体中文
    - 是否上架：是

@@ -540,7 +540,7 @@ export class SessionController {
     }
     try {
       const target: Want = {
-        bundleName: 'com.modi.connect.harmony',
+        bundleName: 'com.modi.connect.client',
         abilityName: 'EntryAbility'
       };
       const info: wantAgent.WantAgentInfo = {

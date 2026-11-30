@@ -30,7 +30,7 @@ static readonly CONTACT_EMAIL: string = '13066641941@139.com';
 1. **开发者账号**：确认是「个人开发者」且已实名（身份证 + 人脸）。个人主体可上架工具类应用。
 2. **新建应用**：
    - 应用名称：`墨堤互联`（与软著登记名、桌面图标文字一致）
-   - 包名：`com.modi.connect.harmony`
+   - 包名：`com.modi.connect.client`
    - 应用分类：工具 → 其他工具
    - 默认语言：简体中文
 3. **证书与 Profile**（进入「证书、APP ID 和 Profile」）：

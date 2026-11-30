@@ -78,7 +78,7 @@ struct WidgetCard {
           .onClick(() => {
             postCardAction(this, {
               action: 'call',
-              bundleName: 'com.modi.connect.harmony',
+              bundleName: 'com.modi.connect.client',
               moduleName: 'entry',
               abilityName: 'EntryAbility',
               params: {

@@ -3,7 +3,7 @@
 这份文件是「照着填、照着传」用的。左边是 AGC 的栏目名，右边是可以直接粘的文案。
 
 - 应用：墨堤互联（MoDi Connect for HarmonyOS）
-- 包名：`com.modi.connect.harmony`
+- 包名：`com.modi.connect.client`
 - 版本：1.0.0（versionCode 1000000）
 - 生成日期：2026-11-30
 
@@ -14,7 +14,7 @@
 | AGC 栏目 | 填写内容 |
 | --- | --- |
 | 应用名称 | 墨堤互联 |
-| 应用包名 | `com.modi.connect.harmony` |
+| 应用包名 | `com.modi.connect.client`（不能用含 `harmony` 独立段的包名，AGC 会拒） |
 | 软件包类型 | APP（HarmonyOS） |
 | 支持设备 | 手机、平板、2in1 |
 | 默认语言 | 简体中文 |
