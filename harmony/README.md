@@ -136,12 +136,15 @@ docs/                                 协议、架构、路线图、验证与第
 - 应用内可随时打开隐私政策（我的 → 关于 → 隐私政策），并展示联系邮箱；
 - 系统内录由系统「共享屏幕」弹窗单独征求同意，不录屏、不保存。
 
-具体操作步骤、AGC 填写顺序、可直接粘贴的应用介绍 / 权限说明 / 审核备注，见
-**[docs/release-checklist.md](docs/release-checklist.md)**。
+两份文档分工：
 
-> 提审前记得把 `entry/src/main/ets/core/util/AppInfo.ets` 里的 `CONTACT_EMAIL` 换成真实邮箱。
+- **[docs/submission-kit.md](docs/submission-kit.md)** —— 提交材料包：应用介绍、权限使用说明、审核备注、隐私政策 URL 方案、截图清单、Release 签名步骤、版权材料、提审自检清单。照着填就行。
+- **[docs/release-checklist.md](docs/release-checklist.md)** —— 工程侧的改造说明与 AGC 操作顺序。
 
-## 常见问题
+配套素材：
+
+- 隐私政策：应用内「我的 → 关于 → 隐私政策」；可直接托管的网页版 [`docs/privacy-policy.html`](docs/privacy-policy.html)，纯文本 [`docs/privacy-policy.md`](docs/privacy-policy.md)
+- 商店截图：`docs/screenshots/` 下六张真机图（1320×2848）## 常见问题
 
 **搜不到电脑。** 先确认电脑端已经点「开始接收」；再确认两边在同一网段（手机走蜂窝时 mDNS 不会通）。
 仍不行就点「换一台 → 重新搜索」，或在电脑上检查防火墙是否放行 UDP 12347（发现/握手）与 12345（音频）。
