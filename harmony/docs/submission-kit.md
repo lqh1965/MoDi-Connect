@@ -107,18 +107,21 @@ AGC 的「权限使用说明」要逐条解释，下面这段按权限分段，�
 
 ## 4. 隐私政策 URL
 
-AGC 要求一个可公开访问的 URL。仓库里已经准备好现成网页：
+**已经部署好了，直接用这个地址：**
 
-- `harmony/docs/privacy-policy.html`（单文件，无外部依赖，直接可用）
-- `harmony/docs/privacy-policy.md`（纯文本版，便于粘贴到博客/公众号）
+> **https://lqh1965.github.io/MoDi-Connect/privacy.html**
 
-最省事的三种托管方式，任选其一：
+（仓库 `docs/` 目录 + GitHub Pages，分支 `main`、目录 `/docs`；首页 <https://lqh1965.github.io/MoDi-Connect/>）
+
+本地对应文件：`docs/privacy.html`（单文件，无外部依赖）、`harmony/docs/privacy-policy.html`、`harmony/docs/privacy-policy.md`（纯文本版）。
+
+如果以后要换域名或自托管，以下方式也可以，任选其一：
 
 1. **GitHub Pages**：在 `lqh1965/MoDi-Connect` 仓库 Settings → Pages 里选分支 `main`、目录 `/docs`，再把 `harmony/docs/privacy-policy.html` 复制成仓库根目录的 `docs/privacy.html`，得到 `https://lqh1965.github.io/MoDi-Connect/privacy.html`；
 2. **Gitee Pages / 自己的博客**：把 html 丢上去，拿到 URL；
 3. **任意静态托管**（Cloudflare Pages、Vercel）拖一个文件即可。
 
-拿到 URL 后填到两处：AGC 的「隐私政策 URL」，以及（可选）应用内「关于 → 隐私政策」——目前应用内是本地页面，已经满足「应用内可查看」的要求。
+填到 AGC 的「隐私政策 URL」一栏即可；应用内「关于 → 隐私政策」是本地页面，满足「应用内可查看」的要求。
 
 ---
 
