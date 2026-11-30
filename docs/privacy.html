@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>墨堤互联 隐私政策</title>
+<style>
+  :root { --paper:#EFE5D3; --card:#FDF8EE; --ink:#1C1A17; --second:#57503F; --muted:#93887A; --line:#D9CBB2; --cinnabar:#9C2B1D; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:0; background:var(--paper); color:var(--ink);
+         font-family: "HarmonyOS Sans SC", "Source Han Serif SC", "Noto Serif CJK SC", Georgia, serif;
+         line-height:1.85; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 48px 22px 72px; }
+  .seal { width:44px; height:44px; border-radius:10px; background:var(--cinnabar); color:#FDF6EA;
+          display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:700; }
+  h1 { font-size: 26px; margin: 18px 0 6px; letter-spacing: 1px; }
+  .meta { color:var(--muted); font-size:13px; margin-bottom:28px; }
+  .meta a { color: var(--cinnabar); text-decoration:none; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:18px; border-top:1px solid var(--line); }
+  p, li { font-size:15px; color:var(--second); }
+  li { margin: 6px 0; }
+  strong { color: var(--ink); }
+  code { background:#E7DCC7; padding:1px 5px; border-radius:4px; font-size:13px; }
+  footer { margin-top:44px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="seal">墨</div>
+  <h1>墨堤互联 隐私政策</h1>
+  <div class="meta">
+    更新日期：2026-11-30　生效日期：2026-11-30<br>
+    适用应用：墨堤互联（包名 <code>com.modi.connect.harmony</code>）<br>
+    联系邮箱：<a href="mailto:13066641941@139.com">13066641941@139.com</a>
+  </div>
+
+  <h2>一、我们不收集你的个人信息</h2>
+  <p>本应用不需要注册或登录，不收集姓名、手机号、邮箱、身份证号、位置、通讯录、相册等任何个人信息。</p>
+  <p>应用没有账号体系，也不含统计、广告、推送或崩溃上报 SDK；不会把任何数据上传到我们或第三方的服务器。</p>
+
+  <h2>二、我们申请的权限及用途</h2>
+  <ul>
+    <li><strong>麦克风</strong>（<code>ohos.permission.MICROPHONE</code>）：仅在你主动点「开始推流」后申请，用于采集你的语音并发送给你自己的电脑。松开推流即停止采集。</li>
+    <li><strong>蓝牙</strong>（<code>ohos.permission.ACCESS_BLUETOOTH</code>）：仅在你主动选择「蓝牙」链路时申请，用于与已配对的电脑建立点对点音频通道。</li>
+    <li><strong>振动</strong>（<code>ohos.permission.VIBRATE</code>）：用于按钮反馈与推流状态提示，属系统级权限，不涉及数据。</li>
+    <li><strong>系统内录（屏幕与系统音频）</strong>：由系统的「共享屏幕」授权弹窗单独征求同意，只有你选择「电脑扬声器」「混音监听」「整活通道」这类需要系统声音的路线时才会触发；本应用不录制、不保存、不上传屏幕画面。</li>
+  </ul>
+
+  <h2>三、网络与连接</h2>
+  <ul>
+    <li><strong>局域网链路</strong>：通过 mDNS 在本地网络发现你电脑上的墨堤接收端，并与其建立 UDP 连接。数据只在你的手机与电脑之间传输，不经过任何中转服务器。</li>
+    <li><strong>蓝牙链路</strong>：通过蓝牙串口协议与已配对的电脑点对点传输。</li>
+    <li>本应用不访问互联网网站，不上传音频、日志或设备信息。</li>
+  </ul>
+
+  <h2>四、本机存储</h2>
+  <ul>
+    <li>应用在本机保存少量偏好设置（上次选择的路线、音量增益、纸色档位、上次连接的电脑地址、桌面卡片标识），仅用于下次打开时恢复界面状态。</li>
+    <li>这些数据只存在你的设备上，卸载应用即随之删除；我们不提供云端同步，也无法获取。</li>
+  </ul>
+
+  <h2>五、第三方组件</h2>
+  <ul>
+    <li>音频编码使用 Opus 1.5.2（BSD-3-Clause 许可），以 C 源码形式随应用编译，不包含任何数据采集逻辑。</li>
+    <li>其余功能均基于 HarmonyOS 系统接口实现。</li>
+  </ul>
+
+  <h2>六、未成年人</h2>
+  <p>本应用为音频互联工具，不面向未成年人提供专门服务，也不收集任何年龄信息。</p>
+
+  <h2>七、你的权利</h2>
+  <ul>
+    <li>你可以随时在「设置 → 应用 → 墨堤互联 → 权限」中关闭麦克风或蓝牙权限，关闭后对应功能即不可用；</li>
+    <li>你可以随时停止推流，停止后不再采集任何声音；</li>
+    <li>卸载应用即可删除全部本机数据。</li>
+  </ul>
+
+  <h2>八、联系我们</h2>
+  <p>如对隐私政策有疑问，可发邮件至：<a href="mailto:13066641941@139.com">13066641941@139.com</a></p>
+  <p>我们会在收到邮件后尽快回复。</p>
+
+  <footer>墨堤互联 · MoDi Connect for HarmonyOS　|　本应用遵循 GPL-3.0，鸿蒙端适配已获原作者授权。</footer>
+</div>
+</body>
+</html>
