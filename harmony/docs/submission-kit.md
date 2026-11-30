@@ -144,6 +144,10 @@ AGC 的「权限使用说明」要逐条解释，下面这段按权限分段，�
 
 ## 6. 出正式签名包（Release）
 
+> 完整逐页操作见 [agc-walkthrough.md](./agc-walkthrough.md)；签名与体检已脚本化：
+> `scripts/sign-release.ps1`、`scripts/verify-hap.ps1`。
+
+
 当前工程里的签名是**调试证书**，Profile 里写死了本机 UDID，只能自己装。上架必须换成发布证书：
 
 1. AGC →「证书、APP ID 和 Profile」→ 新建 **发布证书**（.cer）与 **发布 Profile**（.p7b，类型选 Release，绑定上面的 APP ID）；

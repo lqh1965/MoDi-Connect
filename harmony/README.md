@@ -140,6 +140,10 @@ docs/                                 协议、架构、路线图、验证与第
 
 - **[docs/submission-kit.md](docs/submission-kit.md)** —— 提交材料包：应用介绍、权限使用说明、审核备注、隐私政策 URL 方案、截图清单、Release 签名步骤、版权材料、提审自检清单。照着填就行。
 - **[docs/release-checklist.md](docs/release-checklist.md)** —— 工程侧的改造说明与 AGC 操作顺序。
+- **[docs/agc-walkthrough.md](docs/agc-walkthrough.md)** —— AGC 逐页操作手册：建应用、出发布证书、签名、上传、填表、提审，含驳回对照表。
+- **[docs/authorization-letter.md](docs/authorization-letter.md)** —— 版权授权书模板（上架主体不是著作权人时用）。
+- **scripts/sign-release.ps1** —— 用 AGC 下发的证书给 release 包签名，签完自动体检。
+- **scripts/verify-hap.ps1** —— 上传前体检：签名类型、Profile 是 debug 还是 release、包名/版本/API、权限风险。
 
 配套素材：
 
