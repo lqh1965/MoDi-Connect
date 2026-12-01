@@ -68,6 +68,13 @@ export class Discovery {
     }
   }
 
+  /** 网络切换（USB 共享 → 热点、换 Wi-Fi）后 mDNS 的 socket 会失效，必须重建 */
+  restart(): void {
+    Logger.info('mDNS discovery restarting (network changed)');
+    this.stop();
+    this.start();
+  }
+
   stop(): void {
     this.running = false;
     if (this.notifyTimer >= 0) {

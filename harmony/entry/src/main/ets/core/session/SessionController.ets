@@ -59,6 +59,8 @@ export class SessionSnapshot {
 }
 
 const TICK_MS: number = 500;
+/** 搜索态连续这么久没有任何设备（30 × 500ms = 15s）就重建 mDNS，换网后旧 socket 会失效 */
+const DISCOVERY_RESTART_TICKS: number = 30;
 
 export class SessionController {
   private context: common.Context;
@@ -71,6 +73,7 @@ export class SessionController {
   private listener: () => void = () => {};
   private tickTimer: number = -1;
   private discoverHint: number = -1;
+  private discoverIdle: number = 0;
   private liveView: LiveViewBridge = new LiveViewBridge();
   private formPushedAt: number = 0;
   private connecting: boolean = false;
@@ -85,6 +88,19 @@ export class SessionController {
     this.snap.gain = AppSettings.getGain();
     this.discovery = new Discovery(context, (devices: DiscoveredDevice[]) => {
       this.snap.devices = devices;
+      // 电脑换网（USB 共享 → 热点）后 IP 会变：发现到同名设备就顺手更新记住的地址
+      if (devices.length > 0) {
+        const rememberedName: string = AppSettings.getLastDevice();
+        const rememberedHost: string = AppSettings.getLastHost();
+        if (rememberedName.length > 0) {
+          for (let i = 0; i < devices.length; i++) {
+            if (devices[i].name === rememberedName && devices[i].host !== rememberedHost) {
+              Logger.info('peer host changed: ' + rememberedHost + ' -> ' + devices[i].host);
+              AppSettings.setLastPeer(devices[i].name, devices[i].host);
+            }
+          }
+        }
+      }
       if (this.snap.state === SessionState.DISCOVERING && devices.length > 0 &&
         this.snap.linkKind !== LinkKind.BLUETOOTH) {
         this.pickDevice(devices);
@@ -446,6 +462,17 @@ export class SessionController {
     const audioStats: PipelineStats = this.audio.getStats();
     if (link === null) {
       this.snap.level = audioStats.level * 0.9;
+      // 搜索中长时间没有任何设备：多半是换了网络（USB 共享 → 热点），旧 mDNS socket 已失效，重建一次
+      if (this.snap.state === SessionState.DISCOVERING && this.snap.devices.length === 0) {
+        this.discoverIdle++;
+        if (this.discoverIdle >= DISCOVERY_RESTART_TICKS) {
+          this.discoverIdle = 0;
+          Logger.info('discovery idle too long, restarting mDNS');
+          this.discovery.restart();
+        }
+      } else {
+        this.discoverIdle = 0;
+      }
       this.notify();
       return;
     }
