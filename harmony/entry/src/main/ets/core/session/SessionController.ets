@@ -16,6 +16,8 @@ import { Logger } from '../util/Logger';
 import { AppSettings } from '../settings/AppSettings';
 import { FormRegistry } from '../settings/FormRegistry';
 import { Discovery, DiscoveredDevice } from '../net/Discovery';
+import { BroadcastProbe } from '../net/BroadcastProbe';
+import { AUDIO_PORT } from '../protocol/Protocol';
 import { LanTransport, TransportStats } from '../net/LanTransport';
 import { LinkSink, LinkStats } from '../net/LinkSink';
 import { BtDevice, BtLink } from '../bluetooth/BtLink';
@@ -74,6 +76,8 @@ export class SessionController {
   private tickTimer: number = -1;
   private discoverHint: number = -1;
   private discoverIdle: number = 0;
+  private probing: boolean = false;
+  private lastProbeAt: number = 0;
   private liveView: LiveViewBridge = new LiveViewBridge();
   private formPushedAt: number = 0;
   private connecting: boolean = false;
@@ -457,6 +461,29 @@ export class SessionController {
     }
   }
 
+  /**
+   * mDNS 在热点下可能完全不通（组播被 AP 拦截），此时用广播 HELLO 兜底：
+   * 电脑端收到会回 HELLO_ACK，回复的源地址就是它的 IP。
+   */
+  private probeByBroadcast(): void {
+    this.probing = true;
+    BroadcastProbe.findComputer(this.snap.route, 1500).then((host: string | null) => {
+      this.probing = false;
+      if (host === null) {
+        return;
+      }
+      if (this.snap.state !== SessionState.DISCOVERING || this.snap.devices.length > 0) {
+        return;
+      }
+      const remembered: string = AppSettings.getLastDevice();
+      const name: string = remembered.length > 0 ? remembered : host;
+      Logger.info('connect via broadcast probe: ' + name + ' ' + host);
+      this.connectLan(new DiscoveredDevice(name, host, AUDIO_PORT));
+    }).catch((err: Error) => {
+      this.probing = false;
+      Logger.warn('broadcast probe rejected: ' + err.message);
+    });
+  }
   private tick(): void {
     const link: LinkSink | null = this.link;
     const audioStats: PipelineStats = this.audio.getStats();
@@ -469,6 +496,11 @@ export class SessionController {
           this.discoverIdle = 0;
           Logger.info('discovery idle too long, restarting mDNS');
           this.discovery.restart();
+        }
+        // mDNS 在热点下可能根本不通（组播被拦），每 4 秒再补一次广播探测
+        if (!this.probing && Date.now() - this.lastProbeAt > 4000) {
+          this.lastProbeAt = Date.now();
+          this.probeByBroadcast();
         }
       } else {
         this.discoverIdle = 0;

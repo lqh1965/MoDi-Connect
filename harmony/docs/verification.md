@@ -326,3 +326,17 @@ AGC 的「上架测试」跑完 118 个用例，结论「不通过」：1 个不
 
 - 「测试覆盖设备类型不全」属提示项：本次只测了直板机与折叠屏，而工程声明了 `phone / tablet / 2in1`。
   选项：把 `deviceTypes` 收窄到实测过的类型，或在提审备注里说明分发范围。
+
+## 2.6 换网自愈：从 USB 共享切到热点（2026-12-01 实测）
+
+| 步骤 | 现象 | 证据 |
+| --- | --- | --- |
+| 仍记住旧地址 192.168.11.4 | 先试 3 轮 HELLO，约 6 秒后放弃 | HELLO attempt 1/2/3 got no ACK → handshake failed: 192.168.11.4 did not answer HELLO |
+| mDNS 在热点下收不到广播 | 15 秒后自动重建 mDNS | discovery idle too long, restarting mDNS |
+| 广播探测兜底 | 同时向 255.255.255.255、本机子网广播、常见热点网段广播发 HELLO | roadcast probe targets: 255.255.255.255, 192.168.43.255, … |
+| 找到电脑 | 电脑回 HELLO_ACK，用回复的源地址当对端 IP | roadcast probe found peer 192.168.43.7 → connect via broadcast probe |
+| 建立链路 | 握手 + 音频通道 + 编码器全部就绪 | handshake accepted by 192.168.43.7 / udio channel ready -> 192.168.43.7:12345 |
+| 真正出声 | Windows 端持续收包 | [Diag] recv=34769 … prefilled=True（每 5 秒 +250，即 50 帧/秒） |
+
+> 手机开热点时是 AP 模式，wifiManager.getIpInfo() 返回 0.0.0.0、connection 也枚举不到链路地址，
+> 所以广播目标里同时包含常见热点网段（192.168.43.255 等），不属于本网的包会被系统直接丢弃，无副作用。
