@@ -84,6 +84,11 @@ cd D:\modi-harmony
 
 ## 3. 打包并签名
 
+> **2026-11-30 补充**：AGC 上传的是 **`.app`**（App Pack），不是 `.hap`。
+> 一条命令出包：`scripts\build-app-pack.ps1`（构建 → 签 hap → 换包 → 签 .app → 体检），
+> 细节见 `submission-kit.md` 第 6 节。
+
+
 ```powershell
 # 1) 构建 release 包（产物是未签名的）
 cd D:\modi-harmony
@@ -173,3 +178,70 @@ AGC 左侧「我的应用」→ 选中「墨堤互联」→「版本管理」→
 | 生成证书（上传 CSR） | ❌ | 需要登录 |
 | 上传软件包 | ❌ | 需要登录 |
 | 提交审核 | ❌ | 需要登录 + 法律责任 |
+
+---
+
+## 附：发布签名实战记录（2026-11-30 实测通过）
+
+这一节记录把 release HAP 真正签出来时踩的两个坑，照着做可以少走一次弯路。
+
+### 坑 1：AGC 下载的 `.cer` 是「根 → 中间 → 叶子」，而工具要「叶子在最前」
+
+AGC 证书页点「下载」得到的是一个 **证书链文件**（3 张证书），顺序是：
+
+```
+[0] Huawei CBG Root CA G2            ← 根
+[1] Huawei CBG Developer Relations CA G2  ← 中间
+[2] CN="你的名字(账号ID)\Release"      ← 叶子（这张才和你本地 p12 配对）
+```
+
+`hap-sign-tool sign-app` 要求叶子在最前，直接拿原文件会报
+`ERROR: 11111002 Certificates error`（提示「check whether the keyAlias is correct」，容易误判成密钥错了）。
+
+**不要手工改文件**：`scripts/sign-release.ps1` 已内置自动重试——先按原顺序签，失败就把证书块倒序再签一次。
+
+### 坑 2：验证证书是否配对时，别拿第一张证书比
+
+`.cer` 里第一张是**根 CA**，它的公钥和你无关。判断证书是否和本地密钥配对，要看**叶子证书**（subject 里带你名字和 `Release` 的那张）：
+
+```powershell
+# 列出链里每张证书的 subject 和公钥指纹
+java -Dfile.encoding=UTF-8 -cp D:\工作1\.dsh-tmp\pubkey Certs D:\keys\modi2.cer
+# 再用 PubKey 比较叶子（第 3 张）和 p12 的公钥
+```
+
+### 一次成功的签名
+
+```powershell
+powershell -ExecutionPolicy Bypass -NoProfile -File D:\工作1\modi-harmony\scripts\sign-release.ps1 `
+  -CertFile   D:\keys\modi2.cer `
+  -ProfileFile D:\keys\modi2Release.p7b `
+  -Keystore   D:\keys\release.p12 `
+  -KeyAlias   release `
+  -KeystorePwd '<密钥库口令>' -KeyPwd '<密钥口令>' `
+  -InputHap   D:\modi-harmony\entry\build\default\outputs\default\entry-default-unsigned.hap `
+  -OutHap     D:\工作1\dist\release\modi-harmony-1.0.0-release-signed.hap
+```
+
+产物体检（`scripts/verify-hap.ps1`）：
+
+```
+签名      : 有签名
+Profile   : release
+包名      : com.modi.connect.client
+版本      : 1.0.0 (1000000)
+API       : min 260000026 / target 260001026
+结论：这一份可以传到应用市场。
+```
+
+> 注意：release 签名的包 **不能用 hdc 安装**（会报 `9568322 signature verification failed due to not trusted app source`），这是正常的——它只能走应用市场。
+
+---
+
+## 附：换 Release SDK 的正确姿势（避免"beta 版 API"被驳回）
+
+1. 装 DevEco Studio **Release** 版（与 Beta 版并存，装在另一个目录即可）；
+2. 构建时把 `-DevEcoHome` 指向 Release 版：
+   `powershell -File scripts\build-cli.ps1 -DevEcoHome "D:\DevEco Studio" -BuildMode release`；
+3. 用 `scripts\build-app-pack.ps1 -DevEcoHome "D:\DevEco Studio"` 重新签 `.app`；
+4. 解包检查 `module.json` 的 `apiReleaseType` 是否为 `Release`（这是 AGC 唯一看的字段）。

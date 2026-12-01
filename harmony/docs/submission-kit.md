@@ -144,6 +144,23 @@ AGC 的「权限使用说明」要逐条解释，下面这段按权限分段，�
 
 ## 6. 出正式签名包（Release）
 
+> **重要（2026-11-30 实测）**：AGC 的「上传包」对话框只接受 **`.app`（App Pack）**，传 `.hap` 会提示
+> 「您所上传的软件包不是 HarmonyOS 应用后辍 .app，请重新上传」。
+>
+> 一条命令出包（会依次完成：构建 → 签 hap → 换包进 .app → 签 .app → 体检）：
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -NoProfile -File D:\工作1\modi-harmony\scripts\build-app-pack.ps1 `
+>   -CertFile D:\keys\app-chain.pem -ProfileFile D:\keys\modi2Release.p7b `
+>   -Keystore D:\keys\release.p12 -KeyAlias release -KeystorePwd "<口令>" -KeyPwd "<口令>"
+> ```
+>
+> 产出 `dist\release\modi-harmony-1.0.0-release-signed.app`，体检最后一行必须是
+> 「这一份可以传到应用市场」。**注意**：hvigor 不能直接用明文口令生成发布签名的 .app
+> （会报 `00303116 The length of the storePassword or keyPassword … is less than 32`），
+> 因为它的口令字段要求 DevEco 的加密串；本脚本用「先出 unsigned.app → 换入已签 hap → 再签 .app」绕过。
+
+
 > 完整逐页操作见 [agc-walkthrough.md](./agc-walkthrough.md)；签名与体检已脚本化：
 > `scripts/sign-release.ps1`、`scripts/verify-hap.ps1`。
 
@@ -211,3 +228,92 @@ AGC 要求提供以下之一：
 - [ ] 截图与图标已按 AGC 尺寸要求上传
 - [ ] 版权材料（软著 / 电子版权 / 授权书）已备齐
 - [ ] 应用分类、内容分级、年龄分级如实填写
+
+---
+
+## 附：编译 SDK 必须是 Release 版（2026-11-30 实测）
+
+上传 AGC 时报过这个弹窗：
+
+> 经检测发现，您的应用使用了 HarmonyOS beta 版本的 API。
+> 修改建议：请使用 HarmonyOS release 版本的 API 开发应用，申请上架。
+
+**原因**：HAP 的 `module.json` 里有三个由 SDK 写死的字段——
+
+```json
+"compileSdkVersion": "26.0.1.120",
+"compileSdkType":    "HarmonyOS",
+"apiReleaseType":    "Beta1"        // ← AGC 只看这一行
+```
+
+`apiReleaseType` 来自**安装的 SDK**（`sdk\default\sdk-pkg.json` 的 `releaseType`），
+跟工程里写的 `compatibleSdkVersion` 无关。DevEco 的 Beta 版 IDE 自带 Beta SDK，所以怎么改
+`build-profile.json5` 都没用。
+
+**做法**：
+
+1. 装一份 **DevEco Studio Release 版**（本机装在 `D:\DevEco Studio`，
+   SDK 为 `HarmonyOS 26.0.1 / 26.0.1.130 / releaseType=Release`）；
+2. 用它构建：
+
+   ```powershell
+   powershell -File scripts\build-cli.ps1 -DevEcoHome "D:\DevEco Studio" -BuildMode release
+   powershell -File scripts\build-app-pack.ps1 `
+     -CertFile D:\keys\app-chain.pem -ProfileFile D:\keys\modi2Release.p7b `
+     -Keystore D:\keys\release.p12 -KeyAlias release `
+     -KeystorePwd <口令> -KeyPwd <口令> `
+     -DevEcoHome "D:\DevEco Studio" -Project D:\modi-harmony
+   ```
+
+3. 解包核对 `apiReleaseType` 变成 `Release` 后再上传。
+
+**换 SDK 后的字段变化**（同一份代码，只换 SDK）：
+
+| 字段 | Beta SDK | Release SDK |
+| --- | --- | --- |
+| `apiReleaseType` | `Beta1` | `Release` |
+| `compileSdkVersion` | `26.0.1.120` | `26.0.1.130` |
+| 上架包大小 | 1,130,782 B | 1,130,780 B |
+
+**另外两个坑**：
+
+- `D:\keys\password.txt` 是一份**说明文本**（里面写着口令），不是纯口令文件；
+  直接 `Get-Content` 当口令传给 `hap-sign-tool` 会报
+  `ERROR: 11014003 Init keystore failed / keystore password was incorrect`。
+- DevEco Release 版**不要覆盖**Beta 版安装目录，两个并存、按 `-DevEcoHome` 切换最省事；
+  如果 IDE 里改了 SDK 版本，记得 `File → Sync and Refresh Project` 一次。
+
+---
+
+## 九、针对「应用存在功能异常」的回复（2026-12-01 复审）
+
+AGC 记的问题原文是：「局域网/蓝牙连接提示连接失败；USB 连接，一直在搜索中；扫码连接未提供有效二维码」。
+
+**这条不是程序缺陷，是测试环境缺少对端设备**：本应用的每一帧声音都要从手机送到「同一台电脑上正在运行的墨堤互联（Windows 端）」。审核机上只有一台手机、没有装 Windows 端，所以蓝牙/局域网找不到对端、USB 一直在等、扫码也没有可扫的码——三种表现都是「没有电脑」这一件事。
+
+送审版本已做三处收口：
+
+1. **收起 USB 与扫码入口**，界面只剩「局域网 / 蓝牙」两条可解释的路径（代码保留，后续版本开放）。
+2. **8 秒后状态文案改为引导**：「还没找到电脑 · 请先在这台电脑上打开墨堤互联，并确认手机与电脑在同一网络（或已蓝牙配对）」。
+3. **设备类型收窄为 phone / tablet**（原 `2in1` 与实际测试覆盖不符）。
+
+### 可直接粘贴的审核备注
+
+> 本应用为「手机声音 → 自己电脑」的点对点传输工具，运行需要**两台设备**：手机装本应用，电脑装同名 Windows 端（开源地址 https://github.com/LaoYinBai/MoDi-Connect ，Release 页可下载 `MoDi-Windows-x64-*.exe`）。
+>
+> 单机测试时的现象属于预期：没有电脑端就不会有可连接的设备，界面显示「还没找到电脑…」并给出操作指引，不会崩溃、不会卡死、不采集任何数据。
+>
+> 完整验证路径（约 3 分钟）：
+> 1. 电脑安装并打开墨堤互联（Windows 端启动后在托盘/窗口显示监听状态）；
+> 2. 手机与电脑连同一 Wi-Fi（或先在系统设置里蓝牙配对）；
+> 3. 手机打开本应用 →「开始推流」→ 允许麦克风（及蓝牙）→ 选择路线「虚拟麦克风」；
+> 4. 电脑端界面出现「已连接」并有电平跳动；在电脑上用任意录音/会议软件选择输入设备 `CABLE Output` 即可听到手机麦克风；
+> 5. 手机点「停止」，电脑端回到未连接状态。
+>
+> 若审核环境无法准备两台设备，我们可提供上述流程的录屏（已附）与 Windows 端安装包，供复核。
+
+### 建议一并提交的证据
+
+- 一段 60–90 秒的录屏：手机点开始 → 电脑端变「已连接」→ 电脑录音软件出现波形 → 手机点停止（这是打消「功能异常」最快的材料）。
+- Windows 端下载页链接（上面那条）与安装包 SHA256。
+- 说明「无服务器、无账号、无内容分发，仅在用户自己的两台设备之间传输」，与备案栏「不涉及互联网信息服务」呼应。

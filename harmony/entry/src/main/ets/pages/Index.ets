@@ -65,6 +65,8 @@ struct Index {
   @State lux: number = 120;
   @State kelvin: number = 5000;
   @State tone: number = 1;
+  /** 应用是否在前台：退后台时必须停掉环境光采样（应用市场自测要求） */
+  @StorageLink('appActive') @Watch('onAppActive') appActive: boolean = true;
   /** 沉浸式布局下状态栏占用的高度（vp），由窗口避让区算出 */
   @State statusBarHeight: number = 0;
   private controller: SessionController | null = null;
@@ -99,6 +101,7 @@ struct Index {
       this.lux = lux;
       this.kelvin = kelvin;
     });
+    this.ambient.setActive(this.appActive);
     Logger.info('Index ready');
   }
 
@@ -260,8 +263,6 @@ struct Index {
     Row() {
       this.LinkChip('局域网', LinkKind.LAN)
       this.LinkChip('蓝牙', LinkKind.BLUETOOTH)
-      this.LinkChip('USB', LinkKind.USB)
-      this.LinkChip('扫码', 'scan')
     }
     .width('100%')
     .padding({ bottom: 16 })
@@ -278,16 +279,8 @@ struct Index {
       .border({ width: 1, color: this.snap.linkKind === kind ? Palette.INK : Palette.HAIRLINE_SOFT })
       .margin({ right: 8 })
       .onClick(() => {
-        if (kind === 'scan') {
-          this.scanQr();
-          return;
-        }
         if (kind === LinkKind.BLUETOOTH) {
           this.openBluetooth();
-          return;
-        }
-        if (kind === LinkKind.USB) {
-          this.openUsb();
           return;
         }
         if (this.snap.linkKind !== LinkKind.LAN) {
@@ -339,7 +332,7 @@ struct Index {
         .backgroundColor(Palette.CINNABAR_WASH)
         .margin({ left: 12 })
         .onClick(() => {
-          this.showDevices = true;
+          this.openSheet('devices');
         })
     }
     .width('100%')
@@ -603,7 +596,7 @@ struct Index {
         .height(50)
         .justifyContent(FlexAlign.Center)
         .onClick(() => {
-          this.showGain = true;
+          this.openSheet('gain');
         })
 
         Row() {
@@ -632,7 +625,7 @@ struct Index {
         .height(50)
         .justifyContent(FlexAlign.Center)
         .onClick(() => {
-          this.showAbout = true;
+          this.openSheet('about');
         })
       }
       .width('100%')
@@ -836,6 +829,7 @@ struct Index {
     .width('100%')
     .height('100%')
     .backgroundColor('#CC1C1A17')
+    .transition(TransitionEffect.opacity(0).animation({ duration: 200, curve: Curve.Friction }))
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
   }
@@ -884,7 +878,7 @@ struct Index {
       return;
     }
     this.closeSheets();
-    this.showBluetooth = true;
+    this.openSheet('bluetooth');
     this.refreshBtDevices();
   }
 
@@ -919,7 +913,7 @@ struct Index {
 
   private openUsb(): void {
     this.closeSheets();
-    this.showUsb = true;
+    this.openSheet('usb');
   }
 
   private startUsb(): void {
@@ -1019,12 +1013,36 @@ struct Index {
     this.closeSheets();
     this.switchDevice(new DiscoveredDevice(ip, ip, AUDIO_PORT));
   }
+  /** 应用前后台切换：退后台停采样，回前台继续 */
+  onAppActive(): void {
+    this.ambient.setActive(this.appActive);
+  }
+
+  /** 面板统一「淡入 + 底部滑入」，避免单帧直接切换 */
+  private openSheet(kind: string): void {
+    this.getUIContext().animateTo({ duration: 220, curve: Curve.Friction }, () => {
+      if (kind === 'devices') {
+        this.showDevices = true;
+      } else if (kind === 'gain') {
+        this.showGain = true;
+      } else if (kind === 'about') {
+        this.showAbout = true;
+      } else if (kind === 'bluetooth') {
+        this.showBluetooth = true;
+      } else if (kind === 'usb') {
+        this.showUsb = true;
+      }
+    });
+  }
+
   private closeSheets(): void {
-    this.showDevices = false;
-    this.showGain = false;
-    this.showAbout = false;
-    this.showBluetooth = false;
-    this.showUsb = false;
+    this.getUIContext().animateTo({ duration: 180, curve: Curve.Friction }, () => {
+      this.showDevices = false;
+      this.showGain = false;
+      this.showAbout = false;
+      this.showBluetooth = false;
+      this.showUsb = false;
+    });
   }
 
   @Builder
@@ -1033,6 +1051,7 @@ struct Index {
       .width('100%')
       .height('100%')
       .backgroundColor('#331C1A17')
+      .transition(TransitionEffect.opacity(0).animation({ duration: 220, curve: Curve.Friction }))
       .onClick(() => {
         this.closeSheets();
       })
@@ -1142,6 +1161,7 @@ struct Index {
       .borderRadius({ topLeft: 24, topRight: 24 })
       .backgroundColor(Palette.PAPER_LIGHT)
       .shadow({ radius: 30, color: Palette.SHADOW, offsetY: -6 })
+      .transition(TransitionEffect.opacity(0).combine(TransitionEffect.move(TransitionEdge.BOTTOM)).animation({ duration: 220, curve: Curve.Friction }))
     }
     .width('100%')
     .height('100%')
@@ -1227,6 +1247,7 @@ struct Index {
       .borderRadius({ topLeft: 24, topRight: 24 })
       .backgroundColor(Palette.PAPER_LIGHT)
       .shadow({ radius: 30, color: Palette.SHADOW, offsetY: -6 })
+      .transition(TransitionEffect.opacity(0).combine(TransitionEffect.move(TransitionEdge.BOTTOM)).animation({ duration: 220, curve: Curve.Friction }))
     }
     .width('100%')
     .height('100%')
@@ -1273,6 +1294,7 @@ struct Index {
       .borderRadius({ topLeft: 24, topRight: 24 })
       .backgroundColor(Palette.PAPER_LIGHT)
       .shadow({ radius: 30, color: Palette.SHADOW, offsetY: -6 })
+      .transition(TransitionEffect.opacity(0).combine(TransitionEffect.move(TransitionEdge.BOTTOM)).animation({ duration: 220, curve: Curve.Friction }))
     }
     .width('100%')
     .height('100%')
@@ -1358,6 +1380,7 @@ struct Index {
       .borderRadius({ topLeft: 24, topRight: 24 })
       .backgroundColor(Palette.PAPER_LIGHT)
       .shadow({ radius: 30, color: Palette.SHADOW, offsetY: -6 })
+      .transition(TransitionEffect.opacity(0).combine(TransitionEffect.move(TransitionEdge.BOTTOM)).animation({ duration: 220, curve: Curve.Friction }))
     }
     .width('100%')
     .height('100%')
@@ -1519,6 +1542,7 @@ struct Index {
       .borderRadius({ topLeft: 24, topRight: 24 })
       .backgroundColor(Palette.PAPER_LIGHT)
       .shadow({ radius: 30, color: Palette.SHADOW, offsetY: -6 })
+      .transition(TransitionEffect.opacity(0).combine(TransitionEffect.move(TransitionEdge.BOTTOM)).animation({ duration: 220, curve: Curve.Friction }))
     }
     .width('100%')
     .height('100%')

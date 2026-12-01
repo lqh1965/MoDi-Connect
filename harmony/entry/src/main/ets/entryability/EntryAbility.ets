@@ -48,9 +48,12 @@ export default class EntryAbility extends UIAbility {
   }
 
   onForeground(): void {
+    // 前台恢复环境光采样；退后台必须停，见应用市场自测「传感器资源占用」
+    AppStorage.setOrCreate('appActive', true);
   }
 
   onBackground(): void {
+    AppStorage.setOrCreate('appActive', false);
   }
 
   /**

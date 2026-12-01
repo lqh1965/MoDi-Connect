@@ -284,3 +284,45 @@ UDP/mDNS，所以推流表现与 Wi-Fi 完全一致。
 | 关于页入口 | 「我的 → 关于」有「隐私政策」「联系邮箱」两行，邮箱为 13066641941@139.com | ✅ |
 
 > 调试提示：自动化点按请用 `uitest dumpLayout` 取到的精确 bounds，不要按截图目测——弹窗卡片高度受字体加载影响，目测坐标有 60–150 px 偏差。
+
+---
+
+## 3. 应用市场自测问题的修复（2026-12-01）
+
+AGC 的「上架测试」跑完 118 个用例，结论「不通过」：1 个不通过 + 2 个警告。两条要改的都已处理。
+
+### 3.1 不通过：功耗 / 传感器资源占用
+
+> 无长时任务的应用退后台后不得使用传感器，前台使用时根据业务尽量用once()接口监听结果。
+> 影响机型：Mate 80 (7.0.0.105)，发生 1 次。
+
+**原因**：环境光用的是 `sensor.on(...)` 长订阅，靠页面的 `aboutToDisappear` 收尾；
+而应用退到后台并不会触发 `aboutToDisappear`，于是退回桌面后传感器还在跑。
+
+**改法**（`entry/src/main/ets/core/sensor/AmbientLight.ets`）：
+
+- 长订阅改成 **`sensor.once()` 轮询**，前台每 2 秒取一次，取完即释放；
+- 新增 `setActive(active)`；`EntryAbility.onForeground/onBackground` 往 `AppStorage` 写 `appActive`，
+  页面用 `@StorageLink('appActive') @Watch('onAppActive')` 接收，退后台立刻 `clearTimeout` 停轮询；
+- 回前台自动恢复，不重新申请任何权限。
+
+### 3.2 警告：UX 转场动效
+
+> 建议使用系统转场，页面转场采用淡入淡出的运动方式，不应单帧直接切换……曲线优先使用弹簧曲线。
+> 发生 13 次。
+
+**原因**：五个自绘面板（换一台电脑 / 音效 / 我的 / 蓝牙 / USB）与隐私弹窗都是 `if` 条件直接插入或移除，
+相当于「单帧切换」。
+
+**改法**（`entry/src/main/ets/pages/Index.ets`）：
+
+- 打开/关闭统一走 `openSheet(kind)` / `closeSheets()`，状态切换包在
+  `getUIContext().animateTo({ duration: 220, curve: Curve.Friction }, ...)` 里；
+- 五张面板加
+  `.transition(TransitionEffect.opacity(0).combine(TransitionEffect.move(TransitionEdge.BOTTOM)).animation({ duration: 220, curve: Curve.Friction }))`，
+  遮罩与隐私弹窗用纯淡入（200–220 ms）。
+
+### 3.3 仍待处理
+
+- 「测试覆盖设备类型不全」属提示项：本次只测了直板机与折叠屏，而工程声明了 `phone / tablet / 2in1`。
+  选项：把 `deviceTypes` 收窄到实测过的类型，或在提审备注里说明分发范围。

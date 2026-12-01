@@ -14,6 +14,9 @@
         -KeystorePwd '***' -KeyPwd '***'
 
   说明：
+  - AGC 下载的 .cer 里通常是「根 CA → 中间 CA → 叶子证书」的顺序，
+    而 hap-sign-tool 要求「叶子证书在最前」。本脚本会先按原顺序签一次，
+    失败就自动把证书块倒序后再签一次，两种顺序都不用手工改文件。
   - 如果 .cer 里只有一张证书，hap-sign-tool 会报
     「-appCertFile 需要证书链」，请改用 DevEco 的
     File → Project Structure → Signing Configs（type 选 Release）生成签名配置，
@@ -52,9 +55,10 @@ if ([string]::IsNullOrWhiteSpace($OutHap)) {
     $OutHap = [IO.Path]::ChangeExtension($InputHap, $null).TrimEnd('.') + '-signed.hap'
 }
 
-# 证书链预检：BEGIN CERTIFICATE 出现次数
+# ── 证书链：拆块、统计 ──
 $pem = [IO.File]::ReadAllText($CertFile)
-$certCount = ([regex]::Matches($pem, 'BEGIN CERTIFICATE')).Count
+$matches = [regex]::Matches($pem, '(?s)-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----')
+$certCount = $matches.Count
 if ($certCount -lt 1) {
     throw "cert file does not look like a PEM certificate bundle: $CertFile"
 }
@@ -65,23 +69,44 @@ if ($certCount -eq 1) {
     Write-Host "cert chain entries: $certCount"
 }
 
+function Invoke-SignApp([string]$chainFile, [string]$targetHap) {
+    & $JavaPath -jar $SignTool sign-app `
+        -mode localSign `
+        -keyAlias $KeyAlias `
+        -keyPwd $KeyPwd `
+        -appCertFile $chainFile `
+        -profileFile $ProfileFile `
+        -inFile $InputHap `
+        -keystoreFile $Keystore `
+        -keystorePwd $KeystorePwd `
+        -outFile $targetHap `
+        -signAlg SHA256withECDSA `
+        -signCode 1 | Out-Host
+    return $LASTEXITCODE
+}
+
 Write-Host "input : $InputHap ($([math]::Round((Get-Item $InputHap).Length / 1MB, 2)) MB)"
 Write-Host "output: $OutHap"
 
-& $JavaPath -jar $SignTool sign-app `
-    -mode localSign `
-    -keyAlias $KeyAlias `
-    -keyPwd $KeyPwd `
-    -appCertFile $CertFile `
-    -profileFile $ProfileFile `
-    -inFile $InputHap `
-    -keystoreFile $Keystore `
-    -keystorePwd $KeystorePwd `
-    -outFile $OutHap `
-    -signAlg SHA256withECDSA `
-    -signCode 1
+if (Test-Path $OutHap) { Remove-Item $OutHap -Force }
+$exitCode = Invoke-SignApp $CertFile $OutHap
 
-if ($LASTEXITCODE -ne 0) { throw "sign-app failed with exit code $LASTEXITCODE" }
+# AGC 下发的 .cer 常是「根 → 中间 → 叶子」，hap-sign-tool 要「叶子在最前」：
+# 原顺序失败时，把证书块倒序写到临时文件再签一次。
+if ($exitCode -ne 0 -and $certCount -gt 1) {
+    Write-Host ''
+    Write-Host 'first attempt failed; retrying with the certificate chain reversed (leaf first)...'
+    $blocks = @()
+    foreach ($m in $matches) { $blocks += $m.Value }
+    [array]::Reverse($blocks)
+    $reversed = Join-Path $env:TEMP 'modi-app-chain-reversed.pem'
+    [IO.File]::WriteAllText($reversed, ($blocks -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding $false))
+    Write-Host "reversed chain: $reversed"
+    if (Test-Path $OutHap) { Remove-Item $OutHap -Force }
+    $exitCode = Invoke-SignApp $reversed $OutHap
+}
+
+if ($exitCode -ne 0) { throw "sign-app failed with exit code $exitCode" }
 Assert-File $OutHap 'signed hap'
 
 $item = Get-Item $OutHap

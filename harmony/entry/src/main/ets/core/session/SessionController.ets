@@ -70,6 +70,7 @@ export class SessionController {
   private snap: SessionSnapshot = new SessionSnapshot();
   private listener: () => void = () => {};
   private tickTimer: number = -1;
+  private discoverHint: number = -1;
   private liveView: LiveViewBridge = new LiveViewBridge();
   private formPushedAt: number = 0;
   private connecting: boolean = false;
@@ -275,6 +276,10 @@ export class SessionController {
       clearInterval(this.tickTimer);
       this.tickTimer = -1;
     }
+    if (this.discoverHint >= 0) {
+      clearTimeout(this.discoverHint);
+      this.discoverHint = -1;
+    }
     await this.releaseBackground();
     this.snap.level = 0;
     this.snap.kbps = 0;
@@ -347,6 +352,17 @@ export class SessionController {
     this.pushForms();
     this.discovery.start();
     this.startTicker();
+    // 8 秒还没发现电脑：换成一句能指导操作的话，避免一直停在"正在搜索"
+    if (this.discoverHint >= 0) {
+      clearTimeout(this.discoverHint);
+    }
+    this.discoverHint = setTimeout(() => {
+      this.discoverHint = -1;
+      if (this.snap.state === SessionState.DISCOVERING && this.snap.devices.length === 0) {
+        this.setState(SessionState.DISCOVERING,
+          '还没找到电脑 · 请先在这台电脑上打开墨堤互联，并确认手机与电脑在同一网络（或已蓝牙配对）');
+      }
+    }, 8000);
   }
 
   private startTicker(): void {
