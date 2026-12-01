@@ -12,6 +12,7 @@
 import { common, wantAgent, Want } from '@kit.AbilityKit';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { wifiManager } from '@kit.ConnectivityKit';
 import { Logger } from '../util/Logger';
 import { AppSettings } from '../settings/AppSettings';
 import { FormRegistry } from '../settings/FormRegistry';
@@ -75,6 +76,10 @@ export class SessionController {
   private listener: () => void = () => {};
   private tickTimer: number = -1;
   private discoverHint: number = -1;
+  private failCount: number = 0;
+  /** 上一次看到的网络指纹（Wi-Fi 地址 + 网卡数量），用来发现换网 */
+  private netSignature: string = '';
+  private netCheckTick: number = 0;
   private discoverIdle: number = 0;
   private probing: boolean = false;
   private lastProbeAt: number = 0;
@@ -412,6 +417,33 @@ export class SessionController {
     this.connectLan(target);
   }
 
+  /**
+   * 连接断了（换网、电脑重启、路由变了）时自动重新找电脑。
+   * 不停在错误页干等：清掉记住的地址和残留设备，立刻重新搜索 + 广播探测。
+   */
+  private autoRecover(reason: string): void {
+    Logger.info('auto recover: ' + reason);
+    this.failCount++;
+    if (AppSettings.getLastHost().length > 0) {
+      // 记住的地址已经不在了，先忘掉，免得下次启动又白等 6 秒
+      AppSettings.setLastPeer(AppSettings.getLastDevice(), '');
+    }
+    this.snap.devices = [];
+    this.snap.deviceHost = '';
+    this.snap.deviceName = '';
+    this.discoverIdle = 0;
+    this.lastProbeAt = 0;
+    this.discovery.restart();
+    if (this.failCount >= 3) {
+      this.failCount = 0;
+      this.setState(SessionState.ERROR,
+        '试了 3 次都没连上。确认电脑端墨堤互联在运行、手机和电脑在同一网络，然后点「开始推流」重试');
+      return;
+    }
+    this.setState(SessionState.DISCOVERING, '连接断了，正在重新搜索电脑…');
+    this.probeByBroadcast();
+  }
+
   private async connectLan(device: DiscoveredDevice): Promise<boolean> {
     if (this.connecting) {
       return false;
@@ -434,8 +466,7 @@ export class SessionController {
 
     if (!ok) {
       this.connecting = false;
-      this.setState(SessionState.ERROR,
-        '没能连上电脑。确认电脑端墨堤互联在运行，并且防火墙放行 UDP 12345 / 12347');
+      this.autoRecover('handshake failed: ' + device.host);
       return false;
     }
 
@@ -449,6 +480,7 @@ export class SessionController {
       return false;
     }
     AppSettings.setLastPeer(device.name, device.host);
+    this.failCount = 0;
     this.resetCounters();
     this.setState(SessionState.STREAMING, '正在推流到 ' + device.name);
     return true;
@@ -484,7 +516,42 @@ export class SessionController {
       Logger.warn('broadcast probe rejected: ' + err.message);
     });
   }
+  /** 换网检测：Wi-Fi 地址或网卡数量变了说明网络换了，旧连接不可能再通 */
+  private checkNetworkChange(): void {
+    let ip: string = '';
+    try {
+      const info = wifiManager.getIpInfo();
+      ip = info.ipAddress > 0 ? SessionController.ipText(info.ipAddress) : '0';
+    } catch (err) {
+      ip = 'na';
+    }
+    const signature: string = ip;
+    if (this.netSignature.length === 0) {
+      this.netSignature = signature;
+      return;
+    }
+    if (signature !== this.netSignature) {
+      Logger.info('network changed: ' + this.netSignature + ' -> ' + signature);
+      this.netSignature = signature;
+      // 换了网就是新的机会：失败计数清零，别让上一次的死路挡住这次
+      this.failCount = 0;
+      if (this.snap.state === SessionState.STREAMING || this.snap.state === SessionState.HANDSHAKING) {
+        this.audio.stop();
+        if (this.link === this.lan) {
+          this.lan.close();
+        }
+        this.link = null;
+        this.autoRecover('network switched to ' + signature);
+      }
+    }
+  }
+
   private tick(): void {
+    this.netCheckTick++;
+    if (this.netCheckTick >= 4) {
+      this.netCheckTick = 0;
+      this.checkNetworkChange();
+    }
     const link: LinkSink | null = this.link;
     const audioStats: PipelineStats = this.audio.getStats();
     if (link === null) {
@@ -530,7 +597,14 @@ export class SessionController {
       }
       if (!link.isOpen()) {
         this.audio.stop();
-        this.setState(SessionState.ERROR, '与电脑的连接中断了，请重新开始推流');
+        if (this.link === this.lan) {
+          this.lan.close();
+          this.link = null;
+          this.autoRecover('link closed at ' + this.snap.deviceHost);
+        } else {
+          this.closeBluetooth();
+          this.setState(SessionState.ERROR, '蓝牙连接断了，请重新连接');
+        }
       }
     }
     this.notify();
@@ -579,6 +653,15 @@ export class SessionController {
       });
     }
     this.formPushedAt = Date.now();
+  }
+
+  /** 把 32 位整数地址转成点分字符串，只用于网络指纹比较 */
+  private static ipText(raw: number): string {
+    const a: number = (raw >>> 24) & 0xff;
+    const b: number = (raw >>> 16) & 0xff;
+    const c: number = (raw >>> 8) & 0xff;
+    const d: number = raw & 0xff;
+    return a + '.' + b + '.' + c + '.' + d;
   }
 
   private static clockText(seconds: number): string {

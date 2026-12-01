@@ -1016,6 +1016,14 @@ struct Index {
   /** 应用前后台切换：退后台停采样，回前台继续 */
   onAppActive(): void {
     this.ambient.setActive(this.appActive);
+    if (!this.appActive || this.controller === null) {
+      return;
+    }
+    // 从设置里换完网回来、上次还停在错误页：自动再试一次，省得用户再点一遍
+    if (this.snap.state === SessionState.ERROR) {
+      Logger.info('back to foreground with error state, retrying');
+      this.controller.start();
+    }
   }
 
   /** 面板统一「淡入 + 底部滑入」，避免单帧直接切换 */
