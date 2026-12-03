@@ -12,8 +12,8 @@ interface RouteSpec {
 const ROUTE_SPECS: RouteSpec[] = [
   { index: 0, title: '电脑扬声器', subtitle: '手机声音走电脑音箱', badge: '', enabled: true },
   { index: 1, title: '混音监听', subtitle: '麦克风 + 系统声音', badge: '', enabled: true },
-  { index: 2, title: '虚拟麦克风', subtitle: '电脑当成你的麦克风', badge: '常用', enabled: true },
-  { index: 3, title: '整活通道', subtitle: '直接进虚拟声卡', badge: '', enabled: true }
+  { index: 2, title: '虚拟麦克风', subtitle: '手机麦克风变电脑麦克风', badge: '常用', enabled: true },
+  { index: 3, title: '整活通道', subtitle: '手机系统声音进虚拟声卡', badge: '', enabled: true }
 ];
 
 /** 四条路线：2×2 管线卡。 */

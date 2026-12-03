@@ -77,6 +77,7 @@ export class SessionController {
   private tickTimer: number = -1;
   private discoverHint: number = -1;
   private failCount: number = 0;
+  private liveLevel: number = 0;
   /** 上一次看到的网络指纹（Wi-Fi 地址 + 网卡数量），用来发现换网 */
   private netSignature: string = '';
   /** 上一次通知界面时的快照签名，用来避免空转重绘 */
@@ -132,7 +133,9 @@ export class SessionController {
         }
       },
       (level: number) => {
-        this.snap.level = level;
+        // 50 次/秒的高频回调只写普通字段，界面电平交给 tick（2 Hz）统一刷新，
+        // 否则每次回调都改 @State，会触发整页重绘，是滑动手感变差的主因。
+        this.liveLevel = level;
       }
     );
     this.snap.route = AppSettings.getRoute();
@@ -555,7 +558,7 @@ export class SessionController {
 
   private tick(): void {
     this.netCheckTick++;
-    if (this.netCheckTick >= 4) {
+    if (this.netCheckTick >= 10) {
       this.netCheckTick = 0;
       this.checkNetworkChange();
     }
