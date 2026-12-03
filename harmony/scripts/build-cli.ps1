@@ -19,7 +19,7 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$DevEcoHome = 'C:\Program Files\Huawei\DevEco Studio',
+  [string]$DevEcoHome = 'D:\DevEco Studio',   # Release 版 IDE + Release SDK，出包才不会被应用市场判为 beta API
   [ValidateSet('debug', 'release')]
   [string]$BuildMode = 'debug'
 )

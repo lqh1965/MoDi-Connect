@@ -25,7 +25,7 @@ param(
   [string]$KeyAlias = 'release',
   [Parameter(Mandatory = $true)][string]$KeystorePwd,
   [Parameter(Mandatory = $true)][string]$KeyPwd,
-  [string]$DevEcoHome = 'C:\Program Files\Huawei\DevEco Studio',
+  [string]$DevEcoHome = 'D:\DevEco Studio',   # Release 版 IDE + Release SDK
   [string]$Project = 'D:\modi-harmony',
   [string]$OutDir = 'D:\工作1\dist\release'
 )

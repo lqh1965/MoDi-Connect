@@ -90,21 +90,24 @@ v1.0 送审版本 UI 上只保留 **局域网 / 蓝牙** 两个入口（这两�
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\scripts\build-cli.ps1
    ```
-   产物：`entry\build\default\outputs\default\entry-default-unsigned.hap`。
-   脚本会绕开 IDE 的 hvigor 包装器（它会去 npmjs 找 `@ohos/hvigor-ohos-plugin`，那个包只在华为源上），
-   直接把 IDE 自带的 hvigor 放进工程 `node_modules` 再构建。首次约 40 秒，之后十几秒。
-3. 手工等价命令：
-   ```bash
-   set DEVECO_SDK_HOME=C:\Program Files\Huawei\DevEco Studio\sdk
-   set PATH=C:\Program Files\Huawei\DevEco Studio\tools\node;%PATH%
-   node node_modules\@ohos\hvigor\bin\hvigor.js --mode module -p product=default assembleHap
+   产物：`entry\build\default\outputs\default\entry-default-unsigned.hap`。首次约 40 秒，之后十几秒。
+
+   > 脚本调用 IDE 自带的 `tools\hvigor\bin\hvigorw.js`，并显式设置 `DEVECO_SDK_HOME`。
+   > **不要在工程里放 `node_modules\@ohos\{hvigor,hvigor-ohos-plugin}`**：包装器会优先加载它，
+   > 而那份副本缺少 IDE 侧的同级依赖，会让构建和 IDE 同步一起报 `00302013 The root node is not yet available for build`。
+
+3. **上架包（.app）**：应用市场只接受 `.app`，且必须是 **Release SDK** 打出来的，
+   否则会提示「使用了 HarmonyOS beta 版本的 API」。本机 Release 版 IDE 在 `D:\DevEco Studio`：
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\build-app-pack.ps1 `
+     -CertFile 'D:\keys\app-chain.pem' -ProfileFile 'D:\keys\modi2Release.p7b' `
+     -Keystore 'D:\keys\release.p12' -KeyAlias 'release' `
+     -KeystorePwd '<口令>' -KeyPwd '<口令>'
    ```
 
-首次运行会请求**麦克风权限**；点「开始推流」后再授权后台长时任务。签名配置未包含在仓库里，
-请在 DevEco 的 `Project Structure → Signing Configs` 里用你自己的证书（自动签名会绑定设备 UDID）。
-
-更细的上机步骤见 [docs/build-on-device.md](docs/build-on-device.md)；若你想改用 IDE 新建工程的骨架，
-见 [docs/merge-into-new-project.md](docs/merge-into-new-project.md)。
+   两个脚本的 `-DevEcoHome` 默认值都是 `D:\DevEco Studio`。细节与自查方法见
+   [docs/beta-api-warning.md](docs/beta-api-warning.md)。
 
 ## 目录结构
 
