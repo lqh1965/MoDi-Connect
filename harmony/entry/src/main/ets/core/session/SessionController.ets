@@ -79,6 +79,8 @@ export class SessionController {
   private failCount: number = 0;
   /** 上一次看到的网络指纹（Wi-Fi 地址 + 网卡数量），用来发现换网 */
   private netSignature: string = '';
+  /** 上一次通知界面时的快照签名，用来避免空转重绘 */
+  private lastNotifySignature: string = '';
   private netCheckTick: number = 0;
   private discoverIdle: number = 0;
   private probing: boolean = false;
@@ -134,6 +136,7 @@ export class SessionController {
 
   bind(listener: () => void): void {
     this.listener = listener;
+    this.lastNotifySignature = '';
   }
 
   /** 页面隐藏时解绑，避免往已销毁的页面上推状态 */
@@ -731,7 +734,21 @@ export class SessionController {
     }
   }
 
+  /**
+   * 只在界面真的会变时叫醒页面。
+   * 空闲（未连接）时每 500ms 无条件刷新会让整页反复重建，
+   * 应用市场那条「滑动响应时延」就是这么被测出来的。
+   */
   private notify(): void {
+    const signature: string = this.snap.state + '|' + this.snap.stateText + '|' + this.snap.detail +
+      '|' + this.snap.devices.length + '|' + this.snap.deviceName + '|' + this.snap.deviceHost +
+      '|' + this.snap.kbps + '|' + this.snap.packets + '|' + this.snap.level.toFixed(3) +
+      '|' + this.snap.seconds + '|' + this.snap.dropped + '|' + this.snap.route + '|' + this.snap.gain +
+      '|' + this.snap.linkKind + '|' + this.snap.btDevices.length;
+    if (signature === this.lastNotifySignature) {
+      return;
+    }
+    this.lastNotifySignature = signature;
     this.listener();
   }
 }

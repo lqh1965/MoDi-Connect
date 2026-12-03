@@ -69,6 +69,10 @@ struct Index {
   @StorageLink('appActive') @Watch('onAppActive') appActive: boolean = true;
   /** 沉浸式布局下状态栏占用的高度（vp），由窗口避让区算出 */
   @State statusBarHeight: number = 0;
+  /** 手指正在拖动列表：这段时间先不刷新界面，滑动响应才跟得上（应用市场性能自测项） */
+  @State scrolling: boolean = false;
+  /** 滑动期间攒下的最新快照，松手后一次性补上 */
+  private pendingSnap: SessionSnapshot | null = null;
   private controller: SessionController | null = null;
   private ambient: AmbientLight = new AmbientLight();
 
@@ -78,6 +82,10 @@ struct Index {
     controller.bind(() => {
       const previous: SessionState = this.snap.state;
       const next: SessionSnapshot = controller.snapshot();
+      if (this.scrolling) {
+        this.pendingSnap = next;
+        return;
+      }
       this.snap = next;
       if (previous !== next.state) {
         if (next.state === SessionState.STREAMING) {
@@ -161,6 +169,16 @@ struct Index {
         .scrollBar(BarState.Off)
         .layoutWeight(1)
         .edgeEffect(EdgeEffect.Spring)
+        .onScrollStart(() => {
+          this.scrolling = true;
+        })
+        .onScrollStop(() => {
+          this.scrolling = false;
+          if (this.pendingSnap !== null && this.controller !== null) {
+            this.snap = this.pendingSnap;
+            this.pendingSnap = null;
+          }
+        })
 
         this.BottomBar()
       }

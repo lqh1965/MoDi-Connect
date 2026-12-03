@@ -92,12 +92,6 @@ export struct PipelineCard {
       color: this.active ? Palette.CINNABAR : Palette.HAIRLINE_SOFT
     })
     .opacity(this.available ? 1 : 0.55)
-    .shadow({
-      radius: this.active ? 18 : 8,
-      color: Palette.SHADOW,
-      offsetX: 0,
-      offsetY: this.active ? 6 : 3
-    })
     .onClick(() => {
       if (this.available) {
         this.onPick(this.index);
