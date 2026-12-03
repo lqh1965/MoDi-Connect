@@ -605,7 +605,8 @@ export class SessionController {
           this.snap.detail = '';
         }
       }
-      if (this.stallTicks === 6) {
+      // 刚开推的前几秒采集还没出帧，别误报
+      if (this.stallTicks === 6 && this.snap.seconds >= 3) {
         Logger.warn('stream stalled: no packet for 3s, peer may be gone');
         this.snap.detail = '声音没在动 · 检查电脑端是否还在接收';
       }

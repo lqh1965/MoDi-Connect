@@ -54,7 +54,7 @@ export struct LivePanelView {
       if (this.detail.length > 0) {
         Text(this.detail)
           .fontSize(Typography.CAPTION_SIZE)
-          .fontColor(Palette.WARN)
+          .fontColor(this.detail.indexOf('没在动') >= 0 ? Palette.WARN : Palette.INK_MUTED)
           .width('100%')
           .margin({ top: 8 })
       }
