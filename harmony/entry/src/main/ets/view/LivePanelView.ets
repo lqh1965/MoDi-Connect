@@ -39,7 +39,7 @@ export struct LivePanelView {
 
       Row() {
         Row()
-          .width(Math.max(2, Math.min(100, this.level * 120)) + '%')
+          .width(Math.max(2, Math.min(100, Math.pow(this.level, 0.35) * 110)) + '%')
           .height(4)
           .borderRadius(2)
           .backgroundColor(Palette.CINNABAR_SOFT)

@@ -59,7 +59,7 @@ export struct PipelineCard {
       Row() {
         Row() {
           Row()
-            .width(this.active ? Math.max(4, Math.min(100, this.level * 130)) + '%' : '0%')
+            .width(this.active ? Math.max(4, Math.min(100, Math.pow(this.level, 0.35) * 120)) + '%' : '0%')
             .height(3)
             .borderRadius(2)
             .backgroundColor(this.active ? Palette.CINNABAR_SOFT : Palette.HAIRLINE_SOFT)
