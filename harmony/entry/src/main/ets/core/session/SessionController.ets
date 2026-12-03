@@ -81,6 +81,10 @@ export class SessionController {
   private netSignature: string = '';
   /** 上一次通知界面时的快照签名，用来避免空转重绘 */
   private lastNotifySignature: string = '';
+  /** 界面是否在前台：退后台时不再刷新 UI，省掉无意义的重绘 */
+  private foreground: boolean = true;
+  /** 连续多少个 tick 没有发出新包，用来发现"推流中但声音不动" */
+  private stallTicks: number = 0;
   private netCheckTick: number = 0;
   private discoverIdle: number = 0;
   private probing: boolean = false;
@@ -177,7 +181,7 @@ export class SessionController {
     await this.beginDiscovering();
 
     const lastHost: string = AppSettings.getLastHost();
-    if (lastHost.length > 0) {
+    if (lastHost.length > 0 && AppSettings.isIpAddress(lastHost)) {
       const remembered: DiscoveredDevice = new DiscoveredDevice(
         AppSettings.getLastDevice(), lastHost, 0);
       const ok: boolean = await this.connectLan(remembered);
@@ -265,7 +269,7 @@ export class SessionController {
       this.setState(SessionState.ERROR, this.captureFailureText());
       return;
     }
-    AppSettings.setLastPeer(device.name, device.address);
+    AppSettings.setLastBluetooth(device.name, device.address);
     this.resetCounters();
     this.setState(SessionState.STREAMING, '正在通过蓝牙推流到 ' + device.name);
   }
@@ -593,6 +597,18 @@ export class SessionController {
       this.snap.level = 0;
     }
     if (this.snap.state === SessionState.STREAMING) {
+      if (packetDelta === 0) {
+        this.stallTicks++;
+      } else {
+        this.stallTicks = 0;
+        if (this.snap.detail.indexOf('声音没在动') >= 0) {
+          this.snap.detail = '';
+        }
+      }
+      if (this.stallTicks === 6) {
+        Logger.warn('stream stalled: no packet for 3s, peer may be gone');
+        this.snap.detail = '声音没在动 · 检查电脑端是否还在接收';
+      }
       this.snap.seconds += windowSeconds;
       this.liveView.update(this.snap.seconds, this.snap.kbps, RouteMode.label(this.snap.route));
       if (Date.now() - this.formPushedAt > 5000) {
@@ -611,6 +627,18 @@ export class SessionController {
       }
     }
     this.notify();
+  }
+
+  /** 页面可见性：退后台只停界面刷新，推流本身照常。 */
+  setForeground(active: boolean): void {
+    if (this.foreground === active) {
+      return;
+    }
+    this.foreground = active;
+    if (active) {
+      this.lastNotifySignature = '';
+      this.notify();
+    }
   }
 
   private setState(state: number, detail: string): void {
@@ -740,6 +768,9 @@ export class SessionController {
    * 应用市场那条「滑动响应时延」就是这么被测出来的。
    */
   private notify(): void {
+    if (!this.foreground) {
+      return;
+    }
     const signature: string = this.snap.state + '|' + this.snap.stateText + '|' + this.snap.detail +
       '|' + this.snap.devices.length + '|' + this.snap.deviceName + '|' + this.snap.deviceHost +
       '|' + this.snap.kbps + '|' + this.snap.packets + '|' + this.snap.level.toFixed(3) +

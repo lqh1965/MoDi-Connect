@@ -15,6 +15,8 @@ const KEY_TONE: string = 'tone';
 const KEY_LAST_DEVICE: string = 'last_device';
 const KEY_LAST_HOST: string = 'last_host';
 const KEY_FORM_IDS: string = 'form_ids';
+const KEY_BT_DEVICE: string = 'bt_device';
+const KEY_BT_HOST: string = 'bt_host';
 const KEY_PRIVACY: string = 'privacy_agreed';
 
 export class AppSettings {
@@ -24,6 +26,8 @@ export class AppSettings {
   private static tone: number = 1;
   private static lastDevice: string = '';
   private static lastHost: string = '';
+  private static btDevice: string = '';
+  private static btHost: string = '';
   private static formIds: string = '';
   private static privacyAgreed: boolean = false;
   private static initialized: boolean = false;
@@ -51,6 +55,8 @@ export class AppSettings {
       AppSettings.tone = store.getSync(KEY_TONE, 1) as number;
       AppSettings.lastDevice = store.getSync(KEY_LAST_DEVICE, '') as string;
       AppSettings.lastHost = store.getSync(KEY_LAST_HOST, '') as string;
+    AppSettings.btDevice = store.getSync(KEY_BT_DEVICE, '') as string;
+    AppSettings.btHost = store.getSync(KEY_BT_HOST, '') as string;
       AppSettings.formIds = store.getSync(KEY_FORM_IDS, '') as string;
       AppSettings.privacyAgreed = store.getSync(KEY_PRIVACY, false) as boolean;
       if (!RouteMode.isValid(AppSettings.route)) {
@@ -118,6 +124,28 @@ export class AppSettings {
   }
 
   /** 桌面卡片 id 列表（逗号分隔），应用侧推送状态时要用。 */
+  /** 蓝牙设备的记忆与局域网分开存，避免把 MAC 当成 IP 去连。 */
+  static getLastBluetoothName(): string {
+    return AppSettings.btDevice;
+  }
+
+  static getLastBluetoothHost(): string {
+    return AppSettings.btHost;
+  }
+
+  static async setLastBluetooth(name: string, address: string): Promise<void> {
+    AppSettings.btDevice = name;
+    AppSettings.btHost = address;
+    await AppSettings.put(KEY_BT_DEVICE, name);
+    await AppSettings.put(KEY_BT_HOST, address);
+  }
+
+  /** 只接受 IPv4 字面量，用于判断记忆里的 host 能不能直连。 */
+  static isIpAddress(host: string): boolean {
+    const pattern: RegExp = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+    return pattern.test(host);
+  }
+
   static getFormIds(): string[] {
     const out: string[] = [];
     if (AppSettings.formIds.length === 0) {

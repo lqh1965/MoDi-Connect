@@ -30,7 +30,14 @@ import {
   paperTone
 } from '../view/Theme';
 import { InkBackground } from '../view/InkBackground';
-import { PipelineCard } from '../view/PipelineCard';
+import { AppHeader } from '../view/AppHeader';
+import { LinkRowView } from '../view/LinkRowView';
+import { DeviceCardView } from '../view/DeviceCardView';
+import { RouteSectionView } from '../view/RouteSectionView';
+import { TechStripView } from '../view/TechStripView';
+import { LivePanelView } from '../view/LivePanelView';
+import { HintPanelView } from '../view/HintPanelView';
+import { BottomBarView } from '../view/BottomBarView';
 
 interface RouteSpec {
   index: number;
@@ -147,15 +154,48 @@ struct Index {
       Column() {
         Scroll() {
           Column() {
-            this.Header()
-            this.LinkRow()
-            this.DeviceCard()
-            this.RouteSection()
-            this.TechStrip()
+            AppHeader({ stateText: this.snap.stateText, stateColor: this.stateColor() })
+            LinkRowView({
+              linkKind: this.snap.linkKind,
+              onLan: () => {
+                this.onLanChip();
+              },
+              onBluetooth: () => {
+                this.openBluetooth();
+              }
+            })
+            DeviceCardView({
+              deviceName: this.snap.deviceName,
+              deviceHost: this.snap.deviceHost,
+              detail: this.snap.detail,
+              stateText: this.snap.stateText,
+              state: this.snap.state,
+              discoverCount: this.snap.devices.length,
+              discovering: this.snap.state === SessionState.DISCOVERING,
+              onPick: () => {
+                this.openSheet('devices');
+              }
+            })
+            RouteSectionView({
+              route: this.snap.route,
+              level: this.snap.level,
+              onPick: (index: number) => {
+                this.pickRoute(index);
+              }
+            })
+            TechStripView({ linkKind: this.snap.linkKind })
             if (this.snap.state === SessionState.STREAMING) {
-              this.LivePanel()
+              LivePanelView({
+                seconds: this.snap.seconds,
+                kbps: this.snap.kbps,
+                packets: this.snap.packets,
+                dropped: this.snap.dropped,
+                level: this.snap.level,
+                route: this.snap.route,
+                detail: this.snap.detail
+              })
             } else {
-              this.HintPanel()
+              HintPanelView({ detail: this.snap.detail, route: this.snap.route })
             }
             Blank().height(28)
           }
@@ -180,7 +220,18 @@ struct Index {
           }
         })
 
-        this.BottomBar()
+        BottomBarView({
+          state: this.snap.state,
+          onGain: () => {
+            this.openSheet('gain');
+          },
+          onAbout: () => {
+            this.openSheet('about');
+          },
+          onPrimary: () => {
+            this.toggleStream();
+          }
+        })
       }
       .width('100%')
       .height('100%')
@@ -220,257 +271,17 @@ struct Index {
     .backgroundColor(Palette.PAPER)
   }
 
-  // ── 顶部 ──────────────────────────────────────────────
-
-  @Builder
-  Header() {
-    Row() {
-      Row() {
-        Text('墨')
-          .fontSize(15)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Palette.PAPER_LIGHT)
-          .textAlign(TextAlign.Center)
-          .width(32)
-          .height(32)
-          .borderRadius(8)
-          .backgroundColor(Palette.CINNABAR)
-
-        Column() {
-          Text('墨堤互联')
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Palette.INK)
-          Text('MoDi Connect · HarmonyOS')
-            .fontSize(10)
-            .letterSpacing(0.4)
-            .fontColor(Palette.INK_MUTED)
-            .margin({ top: 1 })
-        }
-        .alignItems(HorizontalAlign.Start)
-        .margin({ left: 10 })
-      }
-
-      Blank()
-
-      Row() {
-        Row()
-          .width(7)
-          .height(7)
-          .borderRadius(4)
-          .backgroundColor(this.stateColor())
-          .margin({ right: 6 })
-        Text(this.snap.stateText)
-          .fontSize(Typography.CAPTION_SIZE)
-          .fontColor(Palette.INK_SECOND)
-      }
-      .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-      .borderRadius(14)
-      .backgroundColor(Palette.CARD)
-      .border({ width: 1, color: Palette.HAIRLINE_SOFT })
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Center)
-    .padding({ top: 8, bottom: 18 })
-  }
-
-  // ── 连线方式 ──────────────────────────────────────────
-
-  @Builder
-  LinkRow() {
-    Row() {
-      this.LinkChip('局域网', LinkKind.LAN)
-      this.LinkChip('蓝牙', LinkKind.BLUETOOTH)
-    }
-    .width('100%')
-    .padding({ bottom: 16 })
-  }
-
-  @Builder
-  LinkChip(label: string, kind: string) {
-    Text(label)
-      .fontSize(Typography.LABEL_SIZE)
-      .fontColor(this.snap.linkKind === kind ? Palette.PAPER_LIGHT : Palette.INK_MUTED)
-      .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-      .borderRadius(15)
-      .backgroundColor(this.snap.linkKind === kind ? Palette.INK : Palette.CARD)
-      .border({ width: 1, color: this.snap.linkKind === kind ? Palette.INK : Palette.HAIRLINE_SOFT })
-      .margin({ right: 8 })
-      .onClick(() => {
-        if (kind === LinkKind.BLUETOOTH) {
-          this.openBluetooth();
-          return;
-        }
-        if (this.snap.linkKind !== LinkKind.LAN) {
-          this.switchToLan();
-        }
-      })
-  }
-
-  // ── 设备卡 ────────────────────────────────────────────
-
-  @Builder
-  DeviceCard() {
-    Row() {
-      Column() {
-        Row() {
-          Text(this.snap.deviceName.length > 0 ? this.snap.deviceName : '还没有配对电脑')
-            .fontSize(Typography.BODY_SIZE + 2)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(Palette.INK)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1)
-          if (this.snap.state === SessionState.DISCOVERING) {
-            LoadingProgress()
-              .width(18)
-              .height(18)
-              .color(Palette.CINNABAR)
-          }
-        }
-        .width('100%')
-
-        Text(this.deviceCaption())
-          .fontSize(Typography.CAPTION_SIZE)
-          .fontColor(Palette.INK_MUTED)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .lineHeight(16)
-          .margin({ top: 5 })
-          .width('100%')
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-
-      Text('换一台')
-        .fontSize(Typography.CAPTION_SIZE)
-        .fontColor(Palette.CINNABAR)
-        .padding({ left: 12, right: 12, top: 7, bottom: 7 })
-        .borderRadius(14)
-        .backgroundColor(Palette.CINNABAR_WASH)
-        .margin({ left: 12 })
-        .onClick(() => {
-          this.openSheet('devices');
-        })
-    }
-    .width('100%')
-    .padding(14)
-    .borderRadius(Metrics.CARD_RADIUS)
-    .backgroundColor(Palette.CARD)
-    .border({ width: 1, color: Palette.HAIRLINE_SOFT })
-    .alignItems(VerticalAlign.Center)
-    .margin({ bottom: 20 })
-  }
-
-  private deviceCaption(): string {
-    if (this.snap.deviceHost.length > 0) {
-      return this.snap.deviceHost + ' · ' + this.snap.stateText;
-    }
-    if (this.snap.devices.length > 0) {
-      return '发现 ' + this.snap.devices.length + ' 台电脑，点「换一台」选择';
-    }
-    return this.snap.detail;
-  }
-
-  // ── 四条路线 ──────────────────────────────────────────
-
-  @Builder
-  RouteSection() {
-    Row() {
-      Text('声 之 路')
-        .fontSize(Typography.CAPTION_SIZE + 1)
-        .fontWeight(FontWeight.Bold)
-        .letterSpacing(3)
-        .fontColor(Palette.INK_SECOND)
-      Divider()
-        .color(Palette.HAIRLINE_SOFT)
-        .strokeWidth(1)
-        .layoutWeight(1)
-        .margin({ left: 12, right: 12 })
-      Text('选择声音去哪里')
-        .fontSize(Typography.CAPTION_SIZE)
-        .fontColor(Palette.INK_MUTED)
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Center)
-    .margin({ bottom: 12 })
-
-    Row() {
-      PipelineCard({
-        index: 0,
-        title: ROUTE_SPECS[0].title,
-        subtitle: ROUTE_SPECS[0].subtitle,
-        badge: ROUTE_SPECS[0].badge,
-        active: this.snap.route === RouteMode.SPEAKER,
-        level: this.snap.level,
-        available: ROUTE_SPECS[0].enabled,
-        onPick: (index: number) => {
-          this.pickRoute(index);
-        }
-      })
-        .layoutWeight(1)
-        .margin({ right: 6 })
-
-      PipelineCard({
-        index: 1,
-        title: ROUTE_SPECS[1].title,
-        subtitle: ROUTE_SPECS[1].subtitle,
-        badge: ROUTE_SPECS[1].badge,
-        active: this.snap.route === RouteMode.MIX_MONITOR,
-        level: this.snap.level,
-        available: ROUTE_SPECS[1].enabled,
-        onPick: (index: number) => {
-          this.pickRoute(index);
-        }
-      })
-        .layoutWeight(1)
-        .margin({ left: 6 })
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Top)
-    .margin({ bottom: 12 })
-
-    Row() {
-      PipelineCard({
-        index: 2,
-        title: ROUTE_SPECS[2].title,
-        subtitle: ROUTE_SPECS[2].subtitle,
-        badge: ROUTE_SPECS[2].badge,
-        active: this.snap.route === RouteMode.VIRTUAL_MIC,
-        level: this.snap.level,
-        available: ROUTE_SPECS[2].enabled,
-        onPick: (index: number) => {
-          this.pickRoute(index);
-        }
-      })
-        .layoutWeight(1)
-        .margin({ right: 6 })
-
-      PipelineCard({
-        index: 3,
-        title: ROUTE_SPECS[3].title,
-        subtitle: ROUTE_SPECS[3].subtitle,
-        badge: ROUTE_SPECS[3].badge,
-        active: this.snap.route === RouteMode.PLAYGROUND,
-        level: this.snap.level,
-        available: ROUTE_SPECS[3].enabled,
-        onPick: (index: number) => {
-          this.pickRoute(index);
-        }
-      })
-        .layoutWeight(1)
-        .margin({ left: 6 })
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Top)
-    .margin({ bottom: 20 })
-  }
-
   private applyTone(tone: number): void {
     if (this.tone === tone) return;
     this.tone = tone;
     void AppSettings.setTone(tone);
     Haptics.tap();
+  }
+
+  private onLanChip(): void {
+    if (this.snap.linkKind !== LinkKind.LAN) {
+      this.switchToLan();
+    }
   }
 
   private pickRoute(index: number): void {
@@ -482,196 +293,6 @@ struct Index {
     Haptics.tap();
     const names: string[] = ['电脑扬声器', '混音监听', '虚拟麦克风', '整活通道'];
     this.getUIContext().getPromptAction().showToast({ message: '路线已切到「' + names[index] + '」', duration: 1500 });
-  }
-
-  // ── 技术参数 ──────────────────────────────────────────
-
-  @Builder
-  TechStrip() {
-    Row() {
-      TechItemView({ label: '采样率', value: '48 kHz' })
-      this.TechDivider()
-      TechItemView({ label: '编码', value: 'Opus' })
-      this.TechDivider()
-      TechItemView({ label: '帧长', value: '20 ms' })
-      this.TechDivider()
-      TechItemView({ label: '链路', value: this.snap.linkKind === LinkKind.BLUETOOTH ? '蓝牙 SPP' : 'UDP 局域网' })
-    }
-    .width('100%')
-    .padding({ top: 12, bottom: 12 })
-    .borderRadius(Metrics.INNER_RADIUS)
-    .backgroundColor(Palette.CARD)
-    .border({ width: 1, color: Palette.HAIRLINE_SOFT })
-    .margin({ bottom: 16 })
-  }
-
-
-  @Builder
-  TechDivider() {
-    Divider()
-      .vertical(true)
-      .height(22)
-      .color(Palette.HAIRLINE_SOFT)
-      .strokeWidth(1)
-  }
-
-  // ── 运行信息 ──────────────────────────────────────────
-
-  @Builder
-  LivePanel() {
-    Column() {
-      Row() {
-        Text('实时')
-          .fontSize(Typography.CAPTION_SIZE)
-          .fontColor(Palette.LIVE)
-          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-          .borderRadius(4)
-          .backgroundColor('#E4EDE5')
-        Blank()
-        Text(formatClock(this.snap.seconds))
-          .fontSize(Typography.CAPTION_SIZE)
-          .fontColor(Palette.INK_MUTED)
-      }
-      .width('100%')
-
-      Row() {
-        LiveStatView({ value: formatBitrate(this.snap.kbps), label: '码率' })
-        LiveStatView({ value: formatCount(this.snap.packets), label: '已发送' })
-        LiveStatView({ value: '' + this.snap.dropped, label: '丢弃' })
-        LiveStatView({ value: this.snap.route === RouteMode.VIRTUAL_MIC ? '麦克风' : '扬声器', label: '输出' })
-      }
-      .width('100%')
-      .margin({ top: 10 })
-
-      // 电平条
-      Row() {
-        Row()
-          .width(Math.max(2, Math.min(100, this.snap.level * 120)) + '%')
-          .height(4)
-          .borderRadius(2)
-          .backgroundColor(Palette.CINNABAR_SOFT)
-          .animation({ duration: 120, curve: Curve.EaseOut })
-      }
-      .width('100%')
-      .height(4)
-      .borderRadius(2)
-      .backgroundColor(Palette.HAIRLINE_SOFT)
-      .margin({ top: 14 })
-    }
-    .width('100%')
-    .padding(14)
-    .borderRadius(Metrics.CARD_RADIUS)
-    .backgroundColor(Palette.CARD)
-    .border({ width: 1, color: Palette.HAIRLINE_SOFT })
-  }
-
-  /** 提示卡文案：按路线说明用的是麦克风还是系统声音 */
-  private hintText(): string {
-    if (this.snap.route === 0 || this.snap.route === 3) {
-      return '这条路线会把手机里正在播放的声音送去电脑；第一次开始时，系统会问你愿不愿意「共享屏幕」，点允许即可。';
-    }
-    if (this.snap.route === 1) {
-      return '混音监听会把麦克风和手机里的声音一起送去电脑，同样需要在开始推流时允许「共享屏幕」。';
-    }
-    return '虚拟麦克风只用麦克风，不需要共享屏幕的授权。';
-  }
-
-  @Builder
-  HintPanel() {
-    Column() {
-      Text(this.snap.detail)
-        .fontSize(Typography.CAPTION_SIZE + 1)
-        .fontColor(Palette.INK_SECOND)
-        .lineHeight(19)
-        .width('100%')
-      Text(this.hintText())
-        .fontSize(Typography.CAPTION_SIZE)
-        .fontColor(Palette.INK_MUTED)
-        .lineHeight(17)
-        .width('100%')
-        .margin({ top: 8 })
-    }
-    .width('100%')
-    .padding(14)
-    .borderRadius(Metrics.CARD_RADIUS)
-    .backgroundColor(Palette.CARD)
-    .border({ width: 1, color: Palette.HAIRLINE_SOFT })
-  }
-
-  // ── 底部操作条 ────────────────────────────────────────
-
-  @Builder
-  BottomBar() {
-    Column() {
-      Divider().color(Palette.HAIRLINE).strokeWidth(1)
-      Row() {
-        Column() {
-          Text('音效')
-            .fontSize(Typography.CAPTION_SIZE + 1)
-            .fontColor(Palette.INK_SECOND)
-        }
-        .width(56)
-        .height(50)
-        .justifyContent(FlexAlign.Center)
-        .onClick(() => {
-          this.openSheet('gain');
-        })
-
-        Row() {
-          Text(this.primaryLabel())
-            .fontSize(Typography.BODY_SIZE + 1)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(Palette.PAPER_LIGHT)
-            .textAlign(TextAlign.Center)
-            .width('100%')
-        }
-        .height(50)
-        .layoutWeight(1.5)
-        .borderRadius(25)
-        .backgroundColor(this.primaryColor())
-        .margin({ left: 14, right: 14 })
-        .onClick(() => {
-          this.toggleStream();
-        })
-
-        Column() {
-          Text('我的')
-            .fontSize(Typography.CAPTION_SIZE + 1)
-            .fontColor(Palette.INK_SECOND)
-        }
-        .width(56)
-        .height(50)
-        .justifyContent(FlexAlign.Center)
-        .onClick(() => {
-          this.openSheet('about');
-        })
-      }
-      .width('100%')
-      .padding({ left: Metrics.PAGE_PADDING, right: Metrics.PAGE_PADDING, top: 12, bottom: 12 })
-      .alignItems(VerticalAlign.Center)
-    }
-    .width('100%')
-    .backgroundColor(Palette.PAPER_LIGHT)
-  }
-
-  private primaryLabel(): string {
-    if (this.snap.state === SessionState.STREAMING) {
-      return '停 止 推 流';
-    }
-    if (this.snap.state === SessionState.DISCOVERING || this.snap.state === SessionState.HANDSHAKING) {
-      return '取 消';
-    }
-    return '开 始 推 流';
-  }
-
-  private primaryColor(): string {
-    if (this.snap.state === SessionState.STREAMING) {
-      return Palette.CINNABAR;
-    }
-    if (this.snap.state === SessionState.DISCOVERING || this.snap.state === SessionState.HANDSHAKING) {
-      return Palette.INK_SECOND;
-    }
-    return Palette.INK;
   }
 
   private toggleStream(): void {
@@ -1034,6 +655,9 @@ struct Index {
   /** 应用前后台切换：退后台停采样，回前台继续 */
   onAppActive(): void {
     this.ambient.setActive(this.appActive);
+    if (this.controller !== null) {
+      this.controller.setForeground(this.appActive);
+    }
     if (!this.appActive || this.controller === null) {
       return;
     }
@@ -1607,47 +1231,5 @@ struct Index {
     controller.stop().then(() => {
       controller.start();
     });
-  }
-}
-/** 运行信息里的一格指标：用 @Component 而不是带参 @Builder，参数变化才能触发刷新 */
-@Component
-struct LiveStatView {
-  @Prop value: string = '';
-  @Prop label: string = '';
-
-  build() {
-    Column() {
-      Text(this.value)
-        .fontSize(Typography.BODY_SIZE)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(Palette.INK)
-        .maxLines(1)
-      Text(this.label)
-        .fontSize(Typography.CAPTION_SIZE - 1)
-        .fontColor(Palette.INK_MUTED)
-        .margin({ top: 2 })
-    }
-    .layoutWeight(1)
-    .alignItems(HorizontalAlign.Start)
-  }
-}
-@Component
-struct TechItemView {
-  @Prop label: string = '';
-  @Prop value: string = '';
-
-  build() {
-    Column() {
-      Text(this.value)
-        .fontSize(Typography.LABEL_SIZE)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(Palette.INK)
-      Text(this.label)
-        .fontSize(Typography.CAPTION_SIZE - 1)
-        .fontColor(Palette.INK_MUTED)
-        .margin({ top: 2 })
-    }
-    .layoutWeight(1)
-    .alignItems(HorizontalAlign.Center)
   }
 }

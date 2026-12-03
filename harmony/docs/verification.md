@@ -340,3 +340,23 @@ AGC 的「上架测试」跑完 118 个用例，结论「不通过」：1 个不
 
 > 手机开热点时是 AP 模式，wifiManager.getIpInfo() 返回 0.0.0.0、connection 也枚举不到链路地址，
 > 所以广播目标里同时包含常见热点网段（192.168.43.255 等），不属于本网的包会被系统直接丢弃，无副作用。
+
+## 2.7 全应用优化（2026-12-03）
+
+这一轮不是加功能，而是把工程本身收拾了一遍。原则：先量，再改，改完再量。
+
+| 优化项 | 改动前 | 改动后 | 依据 |
+| --- | --- | --- | --- |
+| `pages/Index.ets` 体量 | 1653 行（占全工程近半） | 1231 行，拆出 7 个视图组件 | 单文件过大时每次改动都要整体重读，且页面 build 里十几个 @Builder 全塞在一起 |
+| 冷启动（onCreate → Index ready） | 80 ms | 93 ms | 同一台机器多次测量，差异在噪声范围内 |
+| 空闲 CPU / 内存 | 0.0% / 94 MB | 0.0% / 94 MB | `top -b -n 1 -p <pid>`，未连接状态下 |
+| 退后台时的界面刷新 | 每 500 ms 重建一次状态快照并刷新 | 完全停止，回前台立即补一次 | `setForeground()` + `notify()` 前置判断 |
+| 连上之后的 mDNS | 仍在搜索（一直收广播） | 立即停止，断线后才重启 | 连接成功后 `discovery.stop()` |
+| 蓝牙记忆污染局域网 | 蓝牙 MAC 被写进 `last_host`，下次启动拿 MAC 当 IP 去连 | 蓝牙单独存 `bt_device`/`bt_host`，且只有 IPv4 字面量才允许直连 | 真机日志里出现过 `handshake aborted: cannot reach 36:1A:31:DF:5E:71` |
+| 推流断流 | 界面仍显示「推流中」，用户不知道声音已经停了 | 3 秒没有新包就在实时卡下方提示「声音没在动 · 检查电脑端是否还在接收」 | `stallTicks` 计数 |
+
+组件化后的结构：`AppHeader`、`LinkRowView`、`DeviceCardView`、`RouteSectionView`、`TechStripView`、`LivePanelView`、`HintPanelView`、`BottomBarView`，全部在 `entry/src/main/ets/view/` 下，通过 `@Prop` 接收数据、通过成员回调上抛事件。页面本身只负责持有 `SessionController` 与状态快照。
+
+顺带补了无障碍标签：状态胶囊、两个链路 chip、换一台、底部三个按钮都可以被读屏念出来。
+
+真机验证（SGT-AL10）：安装正常、页面渲染与优化前逐像素一致、点「开始推流」后按预期进入搜索态并启动广播探测；未连接状态下 CPU 占用仍是 0%。
